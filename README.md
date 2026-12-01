@@ -41,6 +41,10 @@ A historical development comparison used synthetic OHLC bars derived from return
 
 ## Scope
 
+Offline source snapshots and provenance: see [acquisition](docs/acquisition.md)
+for strict Alpaca indicative/TickerLayer FX adapters, a metadata-only manifest
+registry, SEC exact-accession acceptance parsing, and actual access gaps.
+
 This snapshot includes source, tests, package metadata, documentation and an explicitly unsafe archived walk-forward implementation. It excludes project datasets, results, environments and secrets. External project vendor copies remain unchanged. No dependency lockfile or license is supplied in this snapshot.
 
 ## Evidence and inference limits

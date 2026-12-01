@@ -8,3 +8,6 @@ build/
 dist/
 .env
 .env.*
+# Private acquisition inputs and local provenance ledgers
+source-snapshots/
+source-manifests*.jsonl
