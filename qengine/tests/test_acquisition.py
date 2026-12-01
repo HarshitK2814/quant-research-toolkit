@@ -193,3 +193,28 @@ def test_sec_asof_rejects_acceptance_after_decision():
 def test_unsupported_source_rejected():
     with pytest.raises(ValueError):
         import_snapshot(encode(option_payload()), source="alpaca-opra", expected=OPTION)
+
+@pytest.mark.parametrize('as_of', [None, '2031-01-01T00:00:00Z'])
+def test_receipt_cannot_precede_quote_event(as_of):
+    with pytest.raises(ValueError, match='receipt precedes event'):
+        load(received_at='2029-01-01T00:00:00Z', as_of=as_of)
+
+
+@pytest.mark.parametrize('bad', [None, [], 'oops'])
+def test_sec_nested_container_rejected(bad):
+    p = sec_payload()
+    p['filings'] = bad
+    with pytest.raises(ValueError):
+        sec(p)
+    p = sec_payload()
+    p['filings']['recent'] = bad
+    with pytest.raises(ValueError):
+        sec(p)
+
+
+@pytest.mark.parametrize('bad', [None, {}, [], '', '   '])
+def test_sec_form_requires_string(bad):
+    p = sec_payload()
+    p['filings']['recent']['form'][1] = bad
+    with pytest.raises(ValueError, match='form'):
+        sec(p)

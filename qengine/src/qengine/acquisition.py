@@ -107,6 +107,8 @@ def _manifest(raw, source_key, identity, event, unit, fetched_at, received_at,
     received = None if received_at is None else _utc(received_at)
     if fetched is not None and received is not None and fetched > received:
         raise ValueError("fetch time is after receipt")
+    if received is not None and event > received:
+        raise ValueError("receipt precedes event")
     if max_age is not None and as_of is None:
         raise ValueError("max_age requires as_of")
     if as_of is not None:
@@ -199,14 +201,19 @@ def import_sec_acceptance(raw: bytes, *, cik: str, accession: str,
     if (not re.fullmatch(r"\d{10}", cik) or str(p.get("cik", "")).zfill(10) != cik or
             not re.fullmatch(r"\d{10}-\d{2}-\d{6}", accession)):
         raise ValueError("CIK or accession mismatch")
-    recent = p["filings"]["recent"]
-    fields = [recent[k] for k in ("accessionNumber", "acceptanceDateTime", "form")]
+    filings = p.get("filings")
+    if not isinstance(filings, dict) or not isinstance(filings.get("recent"), dict):
+        raise ValueError("SEC filings.recent object required")
+    recent = filings["recent"]
+    fields = [recent.get(k) for k in ("accessionNumber", "acceptanceDateTime", "form")]
     if any(not isinstance(x, list) for x in fields) or len({len(x) for x in fields}) != 1:
         raise ValueError("unaligned SEC submission columns")
     matches = [i for i, value in enumerate(fields[0]) if value == accession]
     if len(matches) != 1:
         raise ValueError("exact unique accession required")
     i = matches[0]
+    if not isinstance(fields[2][i], str) or not fields[2][i].strip():
+        raise ValueError("nonempty SEC form string required")
     event = _event(fields[1][i], "iso8601")
     manifest = _manifest(raw, "sec-submissions", {"cik": cik, "accession": accession},
                          event, "iso8601", fetched_at, received_at, as_of, max_age)
