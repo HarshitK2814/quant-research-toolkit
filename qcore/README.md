@@ -12,6 +12,8 @@ Python utilities for time splits, bootstrap inference, risk and overfitting diag
 
 CPCV purge and embargo are fixed observation counts, not event-specific label intervals. Verify they cover actual label overlap; paths are stitched diagnostics. SPA and StepM assume callers align benchmark and model rows and choose a suitable dependence block length. The split guard checks a local preregistration hash; it cannot establish that data were never viewed or prevent direct access.
 
+`metrics.summary` uses square-root annualization and an approximate independent Gaussian Sharpe standard error. The resulting confidence interval is not valid merely because a Newey–West t-statistic is also shown; that t-statistic concerns the mean, not the Sharpe. `sharpe_se_lo(..., lags>0)` raises because its former adjustment did not estimate the serial-dependent sampling variance. Use a justified dependence-aware interval, such as a stationary block-bootstrap sensitivity analysis, and report the block length, assumptions, observations and actual trade count separately. Joint row resampling preserves alignment across the supplied trial matrix; it cannot reconstruct omitted trials.
+
 ## Tests
 
 From the repository root in the original workspace in PowerShell:

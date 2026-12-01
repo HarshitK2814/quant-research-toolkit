@@ -16,7 +16,36 @@ For `run_weights`, W[t] is decided using information available through close t; 
 
 **`walk_forward` is disabled and raises `NotImplementedError`.** Its previous output is unsafe: the selected parameter was replayed across history, letting its pre-selection signals enter early test returns (particularly with `lag=2`); each fold also reset its implied position and costs rather than carrying the actual previous position and delayed decisions. The callback saw the full test window and could fit future observations. Training-only parameter scoring did not fix those problems. Do not treat prior outputs as validated out-of-sample results. `wf_folds` and `plateau_select` remain available; neither evaluates a strategy.
 
-A replacement needs an explicit selection time, incremental or otherwise causally enforced test decisions, a policy for pending orders when parameters change, and a single carried position and cost ledger across folds. With the engine's `W[t]` to `R[t+lag]` convention, a parameter selected after close t cannot be credited with signals decided before t; even a decision at t assumes selection is completed in time for that close. Entry and transition costs must follow the actual carried position and execution policy.
+### Sequential walk-forward API
+
+`walk_forward_causal(fit, decide, R, cost, folds, lag=1)` is a separate, deliberately narrower API. Each fold is `(train_start, train_end, test_start, test_end)`, with inclusive label slices. Training and test must be nonempty and ordered; test folds must cover consecutive rows of `R`, without overlap or gaps. Inputs require ordered unique rows, unique assets and finite returns. Training can include earlier folds' test rows: those earlier rows are no longer an untouched final holdout.
+
+At the first test close, `fit(train)` receives only that fold's training slice and returns fitted parameters or a fitted model. Selection, model fitting and grid search belong inside `fit` and must use only that slice. `decide(history, fitted)` is called at every test close with a copy of returns through that close and a fresh deep copy of the frozen fit. It returns one finite Series indexed by exactly the assets in `R`. Its history starts at the beginning of `R`, including observations outside a rolling training window. Use those observations only as causal signal history, not to refit or retune the model. The engine cannot sandbox Python callbacks, verify release timestamps or stop access to globals, closure state, files or future external data; callers must audit them. Deep copies do not guarantee immutability of arbitrary custom objects or external state. Callbacks should be deterministic, side-effect-free and use only supplied point-in-time data.
+
+Before the first test decision the position and pending targets are zero. A target decided at close t starts earning R[t+lag]; its linear and averaged roll costs are charged on that same row. A new fold's fit does not cancel earlier pending targets: they execute in order. One continuous ledger computes turnover from successive actual target decisions, including reversals at fold boundaries. Final pending targets beyond the last test row and liquidation after the sample are not charged. The returned `result` contains the full ledger from the start of `R` through the last test row; `oos` selects the test rows, and `fitted` records each fold's fitted object. `oos` is conditional on the specified procedure; previously inspected data are not a fresh holdout. No Sharpe or trial count is calculated automatically.
+
+Costs must cover every asset with finite nonnegative one-way basis points and, if supplied, roll rates. Impact is unsupported and a nonzero impact coefficient is rejected; capacity, fills, financing, weight drift and actual futures roll legs are not modelled. Set and report explicit spread, commissions and slippage within one-way costs. The engine assumes decision-time information is available before its hypothetical fill, which close-derived signals may violate. Use lag and return intervals consistent with actual publication and execution; a lag alone does not model fills. Synthetic accounting tests do not prove execution quality.
+
+```python
+import numpy as np
+import pandas as pd
+from qengine.costs import CostModel
+from qengine.walkforward import walk_forward_causal
+
+# R is a finite, ordered DataFrame of close-to-close excess returns.
+# folds contain inclusive training and consecutive test date boundaries.
+def fit(train):
+    return {"side": float(np.sign(train["asset"].mean()))}
+
+def decide(history, fitted):
+    return pd.Series({"asset": fitted["side"]})
+
+cost = CostModel(pd.Series({"asset": 5.0}))  # assumed one-way bp
+output = walk_forward_causal(fit, decide, R, cost, folds, lag=1)
+net_test_returns = output["oos"]
+```
+
+This example assumes five basis points cover spread, commission and slippage, zero roll and impact, and omits capacity; it contains no performance claim. It is not a model of executable fills. To use a final holdout, freeze the whole procedure and all choices before accessing it. Record every attempted configuration separately; the returned fitted objects are not a complete trial registry.
 
 For reproducibility, the exact disabled shared implementation is retained as [historical source](archive/walkforward_2026-12-01_unsafe.py.txt). It is an unsafe research artifact, not an alternative supported API. Existing project vendor copies were not changed and may contain different earlier code; reproducing a run requires its original code, inputs, environment and settings. Syncing shared code into projects will disable their calls and requires separate review.
 
@@ -24,4 +53,4 @@ For reproducibility, the exact disabled shared implementation is retained as [hi
 
 A historical P7/ManifoldBT comparison using synthetic OHLC bars constructed from returns. It is an implementation diagnostic on seen development/validation data, not a replication of executable historical fills or out-of-sample performance. Fixed quantity and constant target weights differ due to drift; costs occur on different rows. The optional P7 parity test needs the separate P7 package and its processed data; it may skip when unavailable. No conclusions follow for realistic spreads, impact, gaps, lifecycle or liquidity.
 
-Modules also provide walk-forward selection, bootstrap, capacity scenarios and a tearsheet. Inspect inputs and units before using results.
+Modules also provide fold construction, bootstrap, capacity scenarios and a tearsheet. Inspect inputs and units before using results.

@@ -21,17 +21,16 @@ def sharpe(r: pd.Series, periods: int, rf: pd.Series | float = 0.0) -> float:
 
 
 def sharpe_se_lo(r: pd.Series, periods: int, lags: int = 0) -> float:
-    """Standard error of the annualised Sharpe ratio (Lo 2002). lags=0 is the iid case;
-    lags>0 applies Lo's serial-correlation adjustment to the annualisation factor."""
+    """Approximate standard error under independent Gaussian periodic returns.
+
+    Serial dependence needs a separate dependence-aware variance estimator.
+    """
+    if lags != 0:
+        raise NotImplementedError("serial-dependent Sharpe standard error is not implemented")
     r = r.dropna()
     n = len(r)
     sr = r.mean() / r.std(ddof=1)
-    if lags == 0:
-        eta = np.sqrt(periods)
-    else:
-        rho = [r.autocorr(k) for k in range(1, lags + 1)]
-        eta = periods / np.sqrt(periods + 2 * sum((periods - k) * rho[k - 1] for k in range(1, lags + 1)))
-    return float(eta * np.sqrt((1 + 0.5 * sr**2) / n))
+    return float(np.sqrt(periods) * np.sqrt((1 + 0.5 * sr**2) / n))
 
 
 def sortino(r: pd.Series, periods: int, mar: float = 0.0) -> float:
