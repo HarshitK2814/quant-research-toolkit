@@ -56,3 +56,5 @@ For reproducibility, the exact disabled shared implementation is retained as [hi
 A historical P7/ManifoldBT comparison using synthetic OHLC bars constructed from returns. It is an implementation diagnostic on seen development/validation data, not a replication of executable historical fills or out-of-sample performance. Fixed quantity and constant target weights differ due to drift; costs occur on different rows. The optional P7 parity test needs the separate P7 package and its processed data; it may skip when unavailable. No conclusions follow for realistic spreads, impact, gaps, lifecycle or liquidity.
 
 Modules also provide fold construction, bootstrap, capacity scenarios and a tearsheet. Inspect inputs and units before using results.
+
+Drift-aware accounting assumes nonnegative underlying prices. A held asset's simple return below -100% is rejected to prevent an impossible sign reversal of holdings; exactly -100% can exhaust an asset while cash remains. This mode is not suitable for instruments whose prices can cross zero, or for futures P&L expressed as returns on an arbitrary collateral base. Such instruments require a contract-and-cash ledger.

@@ -86,6 +86,8 @@ def _run_drift_aware(W: pd.DataFrame, R: pd.DataFrame, cost: CostModel, lag: int
     roll_cost = np.zeros(len(R))
     nav = 1.0
     for i, target in enumerate(held.to_numpy()):
+        if np.any((target != 0) & (returns[i] < -1)):
+            raise ValueError('returns below -100% are invalid for the nonnegative-price NAV model')
         trade = np.abs(target - before)
         turnover[i] = trade.sum()
         linear[i] = trade @ rates

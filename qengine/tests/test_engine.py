@@ -109,3 +109,17 @@ def test_drift_lag_and_future_decisions_are_causal():
     changed = run_weights(w, r, cost, lag=2, drift_aware=True)
     pd.testing.assert_series_equal(base.net.iloc[:4], changed.net.iloc[:4])
     assert base.turnover.iloc[:2].eq(0.).all()
+
+@pytest.mark.parametrize('weight', [.5, -.5])
+def test_drift_rejects_negative_price_sign_flip(weight):
+    with pytest.raises(ValueError, match='nonnegative-price'):
+        run_weights(pd.DataFrame({'a': [weight] * 3}), pd.DataFrame({'a': [0., -1.5, 0.]}),
+                    CostModel(pd.Series({'a': 0.})), drift_aware=True)
+
+
+def test_drift_total_loss_with_cash_preserves_nonnegative_holdings():
+    result = run_weights(pd.DataFrame({'a': [.5, 0., 0.]}),
+                         pd.DataFrame({'a': [0., -1., 0.]}),
+                         CostModel(pd.Series({'a': 0.})), drift_aware=True)
+    assert result.net.iloc[1] == pytest.approx(-.5)
+    assert result.turnover.iloc[2] == pytest.approx(0.)
