@@ -82,3 +82,15 @@ def test_invalid_fold_cost_and_decisions_fail_closed():
         walk_forward_causal(fit, decide, r, CostModel(pd.Series({'a': 1.}), impact_coef=1.), folds)
     with pytest.raises(ValueError, match='finite'):
         walk_forward_causal(fit, lambda h, p: pd.Series({'a': np.nan}), r, cost, folds)
+
+
+def test_drift_carries_through_fold_transition_and_delayed_targets():
+    r, folds = fixture()
+    r.loc[:, 'a'] = 0.
+    r.iloc[5, 0] = .1
+    cost = CostModel(pd.Series({'a': 0.}))
+    result = walk_forward_causal(lambda train: .5 if len(train) == 2 else 0.,
+                                 lambda history, side: pd.Series({'a': side}),
+                                 r, cost, folds, lag=2, drift_aware=True)['result']
+    assert result.turnover.iloc[6] == pytest.approx(.55 / 1.05 - .5)
+    assert result.turnover.iloc[8] == pytest.approx(.5)

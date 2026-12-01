@@ -41,7 +41,8 @@ def walk_forward(make_weights: Callable[[pd.DataFrame, dict], pd.DataFrame], gri
     )
 
 
-def walk_forward_causal(fit, decide, R: pd.DataFrame, cost: CostModel, folds: list, lag: int = 1) -> dict:
+def walk_forward_causal(fit, decide, R: pd.DataFrame, cost: CostModel, folds: list, lag: int = 1,
+                        *, drift_aware: bool = False) -> dict:
     """Run sequential decisions with a single continuous target-weight ledger.
 
     fit(train) runs once per fold. decide(history, fitted) returns one Series of
@@ -101,6 +102,6 @@ def walk_forward_causal(fit, decide, R: pd.DataFrame, cost: CostModel, folds: li
             W.iloc[t] = weight
     # Exclude post-test rows: no fabricated liquidation or decisions beyond the horizon.
     end = windows[-1][1] + 1
-    result = run_weights(W.iloc[:end], R.iloc[:end], cost, lag=lag)
+    result = run_weights(W.iloc[:end], R.iloc[:end], cost, lag=lag, drift_aware=drift_aware)
     start = windows[0][0]
     return {"oos": result.net.iloc[start:], "result": result, "fitted": chosen}
